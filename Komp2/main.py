@@ -1,24 +1,3 @@
-"""Компьютерная задача 2: спектральный анализ и ряды Лорана.
-
-Программа продолжает вычисления из предыдущей лабораторной работы:
-- читает CSV с двумя столбцами: индекс и сетевой трафик;
-- тем же способом вычисляет a_k, b_k и A_k для k = 0..50;
-- находит комплексные коэффициенты ряда Лорана;
-- сравнивает |c_k| с A_k;
-- формирует ряд с первыми пятью гармониками;
-- выбирает аномальную частоту и строит устойчивый режекторный фильтр;
-- сохраняет координаты нулей/полюсов, доказательство устойчивости и графики.
-
-Дополнительная часть из PDF намеренно НЕ выполняется:
-не вычисляются Y[z], y[n] и очищенный временной сигнал.
-
-Запуск:
-    py computer_task2.py variant_27.csv
-
-При необходимости частоту можно задать вручную:
-    py computer_task2.py variant_27.csv --anomaly-k 10
-"""
-
 import argparse
 import csv
 import math
@@ -34,7 +13,6 @@ DEFAULT_R = 0.95
 
 
 def data_load(filename: Path):
-    """Загружает индекс и трафик из первых двух столбцов CSV."""
     index = []
     traffic = []
 
@@ -72,7 +50,6 @@ def data_load(filename: Path):
 
 
 def fourier(traffic, max_k):
-    """Расчёт a_k, b_k, A_k тем же методом, что и в предыдущем main.py."""
     n = len(traffic)
     a_0 = 2 * sum(traffic) / n
 
@@ -98,20 +75,16 @@ def fourier(traffic, max_k):
 
 
 def complex_coefficients(a_0, a, b, max_k):
-    """Возвращает c_k для всех показателей k=-max_k,...,0,...,+max_k."""
     coefficients = {0: complex(a_0 / 2, 0.0)}
 
     for k in range(1, max_k + 1):
-        # При z = exp(i*w*t): положительная степень имеет (a_k - i*b_k)/2.
         coefficients[k] = complex(a[k], -b[k]) / 2
-        # Отрицательная степень имеет сопряжённый коэффициент.
         coefficients[-k] = complex(a[k], b[k]) / 2
 
     return coefficients
 
 
 def format_complex(value, digits=8):
-    """Красивое представление комплексного числа для текстового отчёта."""
     real_part = f"{value.real:.{digits}f}"
     imag_part = f"{abs(value.imag):.{digits}f}"
     sign = "+" if value.imag >= 0 else "-"
@@ -119,7 +92,6 @@ def format_complex(value, digits=8):
 
 
 def write_coefficients_csv(output_dir, coefficients, a_0, amplitude, a, b):
-    """Сохраняет c_k от -50 до 50 и таблицу сравнения модулей."""
     coefficients_path = output_dir / "complex_coefficients.csv"
     with coefficients_path.open("w", newline="", encoding="utf-8-sig") as file:
         writer = csv.writer(file)
@@ -161,7 +133,6 @@ def write_coefficients_csv(output_dir, coefficients, a_0, amplitude, a, b):
 
 
 def write_laurent_series(output_dir, coefficients):
-    """Формирует численную запись ряда Лорана с первыми пятью гармониками."""
     lines = [
         "Ряд Лорана с первыми пятью гармониками",
         "========================================",
@@ -197,7 +168,6 @@ def write_laurent_series(output_dir, coefficients):
 
 
 def find_anomaly(amplitude, max_k, manual_k=None):
-    """Использует тот же порог 3 * средняя амплитуда, что и прошлый main.py."""
     mean_amplitude = sum(amplitude[1:max_k + 1]) / max_k
     threshold = 3 * mean_amplitude
     anomalies = [
@@ -229,7 +199,6 @@ def find_anomaly(amplitude, max_k, manual_k=None):
 
 
 def canonical_frequency(k, n):
-    """Приводит номер частоты к эквивалентной частоте в диапазоне 1..N/2."""
     k_mod = k % n
     if k_mod == 0:
         raise ValueError("Нельзя поставить режекторный нуль на частоте k=0 (нулевая частота).")
@@ -237,7 +206,6 @@ def canonical_frequency(k, n):
 
 
 def make_filter(n, anomaly_k, radius, output_dir):
-    """Строит H(z), вычисляет нули/полюса и рисует комплексную плоскость."""
     if not 0.8 < radius < 0.99:
         raise ValueError("Радиус полюсов r должен находиться строго между 0.8 и 0.99.")
 
@@ -249,7 +217,6 @@ def make_filter(n, anomaly_k, radius, output_dir):
     pole_1 = radius * zero_1
     pole_2 = pole_1.conjugate()
 
-    # H(z) = (z-z0)(z-z0*) / ((z-r*z0)(z-r*z0*))
     numerator = f"z^2 - {2 * math.cos(theta):.10f}*z + 1"
     denominator = (
         f"z^2 - {2 * radius * math.cos(theta):.10f}*z "
@@ -288,7 +255,6 @@ def make_filter(n, anomaly_k, radius, output_dir):
     result_path = output_dir / "filter_results.txt"
     result_path.write_text("\n".join(lines), encoding="utf-8")
 
-    # График нулей и полюсов.
     angles = [2 * math.pi * i / 720 for i in range(721)]
     circle_x = [math.cos(angle) for angle in angles]
     circle_y = [math.sin(angle) for angle in angles]
@@ -309,8 +275,6 @@ def make_filter(n, anomaly_k, radius, output_dir):
         label="Полюса"
     )
 
-    # Корни расположены близко друг к другу, поэтому разнесём подписи,
-    # чтобы они не накладывались на графике.
     arrow_style = {"arrowstyle": "-", "color": "dimgray", "linewidth": 0.8}
     plt.annotate(
         "z₀", (zero_1.real, zero_1.imag), xytext=(18, 19),
@@ -347,7 +311,6 @@ def make_filter(n, anomaly_k, radius, output_dir):
 
 
 def plot_coefficient_comparison(amplitude, coefficients, output_dir):
-    """Показывает совпадение |c_k| и A_k/2 для k=1..50."""
     k_values = list(range(1, K_MAX + 1))
     abs_c = [abs(coefficients[k]) for k in k_values]
     half_a = [amplitude[k] / 2 for k in k_values]
@@ -369,7 +332,6 @@ def plot_coefficient_comparison(amplitude, coefficients, output_dir):
 
 
 def write_previous_work_summary(output_dir, traffic, mean_amplitude, threshold, anomalies, top3):
-    """Сохраняет показатели, по которым выбирается частота фильтра."""
     lines = [
         "Сопоставление с предыдущей лабораторной работой",
         "================================================",
@@ -454,7 +416,6 @@ def main():
         n, anomaly_k, args.r, output_dir
     )
 
-    # Проверка численного совпадения |c_k| = A_k/2.
     max_difference = max(
         abs(abs(coefficients[k]) - amplitude[k] / 2)
         for k in range(1, K_MAX + 1)
